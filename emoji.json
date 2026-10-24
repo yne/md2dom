@@ -1,4 +1,4 @@
-export default {
+{
 "grinning":"😀",
 "smiley":"😃",
 "smile":"😄",
@@ -1850,8 +1850,5 @@ export default {
 "mayotte":"🇾🇹",
 "south_africa":"🇿🇦",
 "zambia":"🇿🇲",
-"zimbabwe":"🇿🇼",
-"england":"🏴󠁧󠁢󠁥󠁮󠁧󠁿",
-"scotland":"🏴󠁧󠁢󠁳󠁣󠁴󠁿",
-"wales":"🏴󠁧󠁢󠁷󠁬󠁳󠁿"
+"zimbabwe":"🇿🇼"
 }
