@@ -84,9 +84,9 @@ export default class {
 				return [el('table', {}, trs.filter(tr => !tr.sep).map((tr, n) => el('tr', {}, tr.data.map((td, i) => this.inline(td, el(n < h ? 'th' : 'td', align[i]))))))];
 			},
 		}, { //! unordered lists items line starts with possibl indented `*`, `+` or `-` followed by lines that does not start with #,|,-
-			when: /^( *?)([-+*] |\d+\. ).*(?:(?:$|\n)\1(?:\2| +).*)*/, // TODO: accept multiple number (stop using line.startsWith)
-			open: (_, _lv, _type) => [el(isNaN(+_type) ? 'ul' : 'ol', isNaN(+_type) ? {} : { start: +_type }, _.split('\n')
-				.map(line => line.startsWith(_lv + _type) ? this.inline(line.slice((_lv + _type).length), el('li')) : line)
+			when: /^( *?)(?:([-+*])|(\d+)\.) .*(?:(?:$|\n)\1(?:\2 |(?=\2)\d+\. | +).*)*/, // unset \2 (ordered) matches empty, so (?=\2) allows any number
+			open: (_, _lv, bullet, start) => [el(bullet ? 'ul' : 'ol', bullet ? {} : { start: +start }, _.split('\n')
+				.map(line => (m => m ? this.inline(line.slice(m[0].length), el('li')) : line)(line.match(`^${_lv}(?:[-+*]|\\d+\\.) `)))
 				.map((li, i, all) => (typeof li != "string" || typeof all[i + 1] != "string") ? li : (all[i + 1] = li + '\n' + all[i + 1], undefined))
 				.filter(e => e !== undefined).map(li => typeof li == "string" ? [...this.parse(li)] : li).flat())],
 		}, { //! any group of text line generate a new paragraph

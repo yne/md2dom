@@ -1,24 +1,52 @@
-name: deploy
+name: publish
 
 on:
   push:
-    branches-ignore:
-      - gh-pages
+    branches-ignore: [gh-pages]
+  pull_request:
+
+permissions:
+  contents: read
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v2
-    - uses: actions/setup-node@v2
-      with:
-        node-version: '16.x'
-        registry-url: 'https://registry.npmjs.org'
-    - name: NPM
-      run: |
-        TAG=$(date +v%y.%m.%d)
-        curl -HAccept:application/vnd.github.mercy-preview+json https://api.github.com/repos/${GITHUB_REPOSITORY} |
-        jq '{name,version:"'$TAG'",main:"md2dom.js",description,homepage,author:.owner.login,license:.license.key,repository:{type:"git",url:.git_url},keywords:.topics}' > package.json
-        npm publish --access public
-      env:
-        NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node tests/run.js
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Generate package.json
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY" | jq --arg v "$(date +%-y.%-m.%-d)" '{
+            name, version: $v, type: "module", main: "md2dom.js", description, homepage,
+            author: .owner.login, license: .license.spdx_id, keywords: .topics,
+            repository: { type: "git", url: ("git+" + .clone_url) }
+          }' > package.json
+          cat package.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Publish (once per day)
+        run: |
+          if npm view "$(jq -r '.name+"@"+.version' package.json)" version >/dev/null 2>&1; then
+            echo "::notice::$(jq -r .version package.json) already published, skipping"
+          else
+            npm publish --access public --provenance
+          fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
