@@ -14,7 +14,8 @@ function el(tagName, props = {}, ch = [], attr = {}) {
 	return e;
 }
 export default class {
-	prefix = ""
+	idPrefix = ""
+	protos = [""]
 	emojis = /**@type {Record<string,string>}*/({ "+1": "👍" })
 	headers = /**@type {(keyof HTMLElementTagNameMap)[]}*/(["h1", "h2", "h3", "h4", "h5", "h6"])
 	inline_rules = /**@type {{when:RegExp,open:(e:HTMLElement,m:string[])=>HTMLElement}[]}*/([
@@ -43,8 +44,8 @@ export default class {
 			when: /(?<![\w~])~(.+?)~(?![\w~])/g,
 			open: (e, [_, md]) => this.inline(md, e.appendChild(el("sub")))
 		}, { //! smiley is surrounded with a `:` character
-			when: /:(.+?):/g,
-			open: (e, [_, id]) => { e.append(id in this.emojis ? el("span", { title: id }, [this.emojis[id]]) : _); return id }
+			when: /:([\w+-]+):/g,
+			open: (e, [_, id]) => { e.append(Object.hasOwn(this.emojis, id) ? el("span", { title: id }, [this.emojis[id]]) : _); return id }
 		}, { //! code text is surrounded with a `` ` ``, or 2 if needed because text already contain a single backtick
 			when: /(`{1,2})(.+?)\1/g,
 			open: (e, [_, ticks, code]) => { e.appendChild(el("code", {}, [code])); return ticks }
@@ -53,10 +54,10 @@ export default class {
 			open: (e, [_, alt, src, href]) => { e.appendChild(el("a", { href }, [el("img", { alt, src })])); return alt }
 		}, { //! named link starts with it name inside brackets, followed by it address inside parenthesis
 			when: /\[(.*?)\]\((.+?)\)/g,
-			open: (e, [_, md, href]) => this.inline(md, e.appendChild(el("a", { href })))
+			open: (e, [_, md, href]) => this.inline(md, e.appendChild(el(this.protos.some(e => href.startsWith(e)) ? "a" : "span", { href })))
 		}, { //! link is surrounded with `<` and `>`, mail addresses are converted to `mailto:` uri
 			when: /<(.+?)>/g,
-			open: (e, [_, href]) => e.appendChild(el("a", { href: ((href.match('@') && !href.match('//')) ? 'mailto:' : '') + href }, [href]))
+			open: (e, [_, href]) => e.appendChild(el(this.protos.some(e => href.startsWith(e)) ? "a" : "span", { href: ((href.match('@') && !href.match('//')) ? 'mailto:' : '') + href }, [href]))
 		}, { //! image starts with a `!` followed by it alt-name inside brackets, followed by it address inside parenthesis
 			when: /!\[\s*(.*?)\s*\]\((.+?)\)/g,
 			open: (e, [_, alt, src]) => { e.appendChild(el("img", { alt, src })); return alt }
@@ -68,13 +69,13 @@ export default class {
 			open: () => [el('hr'), el('p')],// add a <p> since it can't accept continuation lines
 		}, { //! headers lines starts with 1 to 6 `#` followed by a space, followed by the title
 			when: /^(#{1,6})[ \t]+(.+?)(?:$|\n)/,
-			open: (_, hash, header) => [this.inline(header, el(this.headers[hash.length - 1] || 'h6', { id: this.prefix + header.toLowerCase().replaceAll(/[^-\s\p{L}\p{M}\p{N}]/gu, '').replaceAll(/[-\s]+/g, '-') }))]
+			open: (_, hash, header) => [this.inline(header, el(this.headers[hash.length - 1] || 'h6', { id: this.idPrefix + header.toLowerCase().replaceAll(/[^-\s\p{L}\p{M}\p{N}]/gu, '').replaceAll(/[-\s]+/g, '-') }))]
 		}, { //! code blocks starts with at least 3 backtick followed by an optional code language and must end with the equivalent number of backtick
 			when: /^(`{3,})(.*)\n([\S\s]*?)\n\1(?:$|\n)/,
 			open: (_, _lv, lang, body) => [el('pre', {}, [el('code', { lang }, [body])])],
-		}, { //! citations blocks starts with a `>`
-			when: /^(?: *>)((?:(?! *\||#{1,6}[ \t]| *\d\. | *[\*\+\-]).+(?:$|\n))+)/,
-			open: (_, quote) => { console.log(quote); return [this.inline(quote.replaceAll(/(?:\n|^) *>/g, ''), el('blockquote'))] },
+		}, { //! citations blocks start with `>` and may have a `[!class]` prelude
+			when: /^(?: *>)(?: *\[!([\w-]+)\] *\n?)?((?:(?! *\||#{1,6}[ \t]| *\d\. | *[\*\+\-]).+(?:$|\n))+)/,
+			open: (_, className, quote) => [this.inline(quote.replaceAll(/(?:\n|^) *>/g, ''), el('blockquote', { className }))],
 		}, { //! tables lines starts and end with a `|`, a line can be a separator line `|:---:|`, otherwise it's a data line; separator prefixed line become headers
 			when: /^ *(?:\|.+\|(?:$|\n))+/,
 			open: (_) => {
@@ -84,7 +85,7 @@ export default class {
 			},
 		}, { //! unordered lists items line starts with possibl indented `*`, `+` or `-` followed by lines that does not start with #,|,-
 			when: /^( *?)([-+*] |\d+\. ).*(?:(?:$|\n)\1(?:\2| +).*)*/, // TODO: accept multiple number (stop using line.startsWith)
-			open: (_, _lv, _type) => [el(isNaN(+_type)?'ul':'ol', isNaN(+_type)?{}:{start:+_type}, _.split('\n')
+			open: (_, _lv, _type) => [el(isNaN(+_type) ? 'ul' : 'ol', isNaN(+_type) ? {} : { start: +_type }, _.split('\n')
 				.map(line => line.startsWith(_lv + _type) ? this.inline(line.slice((_lv + _type).length), el('li')) : line)
 				.map((li, i, all) => (typeof li != "string" || typeof all[i + 1] != "string") ? li : (all[i + 1] = li + '\n' + all[i + 1], undefined))
 				.filter(e => e !== undefined).map(li => typeof li == "string" ? [...this.parse(li)] : li).flat())],
@@ -92,12 +93,12 @@ export default class {
 			when: /^((?:(?! *\||#{1,6}[ \t]| *\d\. | *>| *[\*\+\-]).+(?:$|\n))+)/,
 			open: (_) => [this.inline(_.trim(), el('p'))]
 		}, { //! catch all the rest
-			when: /^.*(?:$|\n)/,
+			when: /^[^\n]*(?:$|\n)/,
 			open: (_) => [this.inline(_.trim(), el('s'))]
 		}
 	]);
 	constructor(options = {}) {
-		Object.assign(this, { newline: true, compact: true, prefix: '' }, options);
+		Object.assign(this, { idPrefix: '', protos: ["https:", "http:", "mailto:", "tel:"] }, options);
 	}
 	/**@param {string} line @param {HTMLElement} parent */
 	inline(line, parent) {
@@ -115,6 +116,7 @@ export default class {
 	/**@param {string} lines*/
 	parse(lines) {
 		const parent = el('template', {}, []);
+		lines = lines.replace(/\r\n?/g, '\n');
 		while (lines) for (const block_rule of this.block_rules) {
 			const parts = lines.match(block_rule.when);
 			if (!parts) continue;

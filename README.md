@@ -17,7 +17,6 @@ myDiv.replaceChildren(...Md.parse("Hi *me* !"));
 This parser favor simplicity and safety over backward compatibility.
 
 - all HTML tags (`<script>`, `<!-- ...`) are rendered as plain text.
-- blockquote use the same block syntax (`>>>` and `<<<`) as block of code
 
 ## Demo
 
@@ -73,7 +72,9 @@ int getRandomNumber() {
 and can span on
 multiple lines
 
-> another distinct blockquote
+> [!warning] another distinct blockquote with a `[!warning]` prelude
+
+> [!notice] with a `[!notice]` prelude (any value are allowed as long as CSS style them)
 
 #### Table
 

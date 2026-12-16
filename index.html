@@ -28,6 +28,9 @@
   output ul, output ol{padding-top: .5em;}
   output p {text-align: justify;}
   output blockquote { border-left: .2em solid;margin: 0.25em;padding-left: 0.25em;}
+  output blockquote[class]::before { content: attr(class) ":"; text-decoration: underline; margin-right: .5ch; }
+  output blockquote.warning { background:color-mix(in oklab, orange, transparent 75%); }
+  output blockquote.notice { background:color-mix(in oklab, cyan, transparent 75%); }
 </style>
 
 <form name="demo">
