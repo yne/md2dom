@@ -19,10 +19,10 @@ export default class {
 	emojis = /**@type {Record<string,string>}*/({ "+1": "👍" })
 	headers = /**@type {(keyof HTMLElementTagNameMap)[]}*/(["h1", "h2", "h3", "h4", "h5", "h6"])
 	inline_rules = /**@type {{when:RegExp,open:(e:HTMLElement,m:string[])=>HTMLElement}[]}*/([
-		{ //! strong text is surrounded with a single `*`or `_` character or a `{*` and `*}` if in middle of a word
+		{ //! strong text is surrounded with a double `*` or `_` character or a `{*` and `*}` if in middle of a word
 			when: /\{\*(.+?)\*\}|\b__(.+?)__\b|(?<![\w*])\*\*(.+?)\*\*(?![\w*])/g,
 			open: (e, m) => this.inline(m[1] || m[2] || m[3], e.appendChild(el("strong")))
-		}, {  //! emphasis text is surrounded with a double `*`or `_` character or a `{_` and `_}` if in middle of a word
+		}, {  //! emphasis text is surrounded with a single `*` or `_` character or a `{_` and `_}` if in middle of a word
 			when: /\{_(.+?)_\}|\b_([^_]+?)_\b|(?<![\w*])\*([^*]+?)\*(?![\w*])/g,
 			open: (e, m) => this.inline(m[1] || m[2] || m[3], e.appendChild(el("em")))
 		}, { //! highlighted text is surrounded with `{=` and `=}`
@@ -54,10 +54,10 @@ export default class {
 			open: (e, [_, alt, src, href]) => { e.appendChild(el("a", { href }, [el("img", { alt, src })])); return alt }
 		}, { //! named link starts with it name inside brackets, followed by it address inside parenthesis
 			when: /\[(.*?)\]\((.+?)\)/g,
-			open: (e, [_, md, href]) => this.inline(md, e.appendChild(el(this.protos.some(e => href.startsWith(e)) ? "a" : "span", { href })))
+			open: (e, [_, md, href]) => this.inline(md, e.appendChild(el(!/^[^/?#]*:/.test(href) || this.protos.some(p => href.startsWith(p)) ? "a" : "span", { href })))
 		}, { //! link is surrounded with `<` and `>`, mail addresses are converted to `mailto:` uri
-			when: /<(.+?)>/g,
-			open: (e, [_, href]) => e.appendChild(el(this.protos.some(e => href.startsWith(e)) ? "a" : "span", { href: ((href.match('@') && !href.match('//')) ? 'mailto:' : '') + href }, [href]))
+			when: /<([^\s<>]*[:@][^\s<>]*)>/g,
+			open: (e, [_, txt], href = (txt.match('@') && !txt.match(/^[^/?#]*:/) ? 'mailto:' : '') + txt) => e.appendChild(el(!/^[^/?#]*:/.test(href) || this.protos.some(p => href.startsWith(p)) ? "a" : "span", { href }, [txt]))
 		}, { //! image starts with a `!` followed by it alt-name inside brackets, followed by it address inside parenthesis
 			when: /!\[\s*(.*?)\s*\]\((.+?)\)/g,
 			open: (e, [_, alt, src]) => { e.appendChild(el("img", { alt, src })); return alt }
@@ -74,12 +74,12 @@ export default class {
 			when: /^(`{3,})(.*)\n([\S\s]*?)\n\1(?:$|\n)/,
 			open: (_, _lv, lang, body) => [el('pre', {}, [el('code', { lang }, [body])])],
 		}, { //! citations blocks start with `>` and may have a `[!class]` prelude
-			when: /^(?: *>)(?: *\[!([\w-]+)\] *\n?)?((?:(?! *\||#{1,6}[ \t]| *\d\. | *[\*\+\-]).+(?:$|\n))+)/,
+			when: /^(?: *>)(?: *\[!([\w-]+)\] *\n?)?((?:(?! *\||#{1,6}[ \t]| *\d+\. | *[\*\+\-] | *(?:-(?: *-){2,}|\*(?: *\*){2,}) *(?:\n|$)).+(?:$|\n))+)/,
 			open: (_, className, quote) => [this.inline(quote.replaceAll(/(?:\n|^) *>/g, ''), el('blockquote', { className }))],
 		}, { //! tables lines starts and end with a `|`, a line can be a separator line `|:---:|`, otherwise it's a data line; separator prefixed line become headers
 			when: /^ *(?:\|.+\|(?:$|\n))+/,
 			open: (_) => {
-				const trs = _.split(/\n/).slice(0, -1).map(row => ({ sep: row.match(/\| *?:?-+:? */), data: row.split('|').slice(1, -1) }));
+				const trs = _.split(/\n/).filter(Boolean).map(row => ({ sep: row.match(/^ *\|(?: *:?-+:? *\|)+ *$/), data: row.split('|').slice(1, -1) }));
 				const [h, align] = [trs.findIndex(tr => tr.sep), (trs.find(tr => tr.sep) || { data: [] }).data.map(str => [{}, { align: (str.match(/:-/) ? 'left' : 'right') }, { align: 'center' }][(str.match(/:/g) || []).length])];
 				return [el('table', {}, trs.filter(tr => !tr.sep).map((tr, n) => el('tr', {}, tr.data.map((td, i) => this.inline(td, el(n < h ? 'th' : 'td', align[i]))))))];
 			},
@@ -90,7 +90,7 @@ export default class {
 				.map((li, i, all) => (typeof li != "string" || typeof all[i + 1] != "string") ? li : (all[i + 1] = li + '\n' + all[i + 1], undefined))
 				.filter(e => e !== undefined).map(li => typeof li == "string" ? [...this.parse(li)] : li).flat())],
 		}, { //! any group of text line generate a new paragraph
-			when: /^((?:(?! *\||#{1,6}[ \t]| *\d\. | *>| *[\*\+\-]).+(?:$|\n))+)/,
+			when: /^((?:(?! *\||#{1,6}[ \t]| *\d+\. | *>| *[\*\+\-] | *(?:-(?: *-){2,}|\*(?: *\*){2,}) *(?:\n|$)).+(?:$|\n))+)/,
 			open: (_) => [this.inline(_.trim(), el('p'))]
 		}, { //! catch all the rest
 			when: /^[^\n]*(?:$|\n)/,
@@ -98,7 +98,7 @@ export default class {
 		}
 	]);
 	constructor(options = {}) {
-		Object.assign(this, { idPrefix: '', protos: ["https:", "http:", "mailto:", "tel:"] }, options);
+		Object.assign(this, { idPrefix: '', protos: ["https:", "http:", "mailto:", "ftp:", "tel:"] }, options);
 	}
 	/**@param {string} line @param {HTMLElement} parent */
 	inline(line, parent) {

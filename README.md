@@ -26,10 +26,10 @@ See: [live rendering](//yne.fr/md2dom)
 
 | render             | Markdown             |
 | ------             | ----                 |
-| *strong word*      | `*strong word*`      |
-| _strong word_      | `_strong word_`      |
-| **emphasis word**  | `**emphasis word**`  |
-| __emphasis word__  | `__emphasis word__`  |
+| *emphasis word*    | `*emphasis word*`    |
+| _emphasis word_    | `_emphasis word_`    |
+| **strong word**    | `**strong word**`    |
+| __strong word__    | `__strong word__`    |
 | ~~strike word~~    | `~~strike word~~`    |
 | :+1:               | `:+1:`               |
 | `inline code`      | `` `inline code` ``  |
@@ -43,8 +43,8 @@ CommonMark syntax are also supported for when precise formating (middle of a wor
 
 | render             | CommonMark           |
 | ------             | ----                 |
-| st{_ron_}g         | `st{_ron_}g`         |
-| em{*pha*}sis       | `em{*pha*}sis`       |
+| em{_pha_}sis       | `em{_pha_}sis`       |
+| st{*ron*}g         | `st{*ron*}g`         |
 | high{=li=}ght      | `high{=li=}ght`      |
 | de{-le-}tion       | `de{-le-}tion`       |
 | in{+ser+}tion      | `in{+ser+}tion`      |
